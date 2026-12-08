@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.router import api_router
 from app.core.config import settings
 from app.core.rate_limits import RequestRateLimiter
+from app.db.postgres import runtime_engine
 
 
 @asynccontextmanager
@@ -16,7 +17,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.rate_limiter = RequestRateLimiter(
         max_buckets=settings.rate_limit_max_buckets
     )
-    yield
+    try:
+        yield
+    finally:
+        if settings.database_url:
+            await runtime_engine(settings.database_url).dispose()
 
 
 app = FastAPI(title=settings.app_name, lifespan=lifespan)

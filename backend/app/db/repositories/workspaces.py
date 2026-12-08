@@ -106,6 +106,11 @@ class WorkspaceRepository:
             },
         )
         documents = self._records(response, StoredParsedDocument)
+        return self._parsed_context(workspace, documents)
+
+    @staticmethod
+    def _parsed_context(workspace, documents):
+        workspace_id = workspace.id
         if len(documents) > 1:
             raise DatabaseUnavailable()
         if not documents:

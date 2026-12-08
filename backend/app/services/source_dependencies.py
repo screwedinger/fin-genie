@@ -6,12 +6,15 @@ from typing import Annotated
 import httpx
 from fastapi import Depends, HTTPException
 
+from app.core.config import Settings, get_settings
 from app.core.security import (
     get_auth_client,
     require_bearer,
     require_user,
     unauthorized,
 )
+from app.db.postgres import runtime_engine
+from app.db.repositories import neon
 from app.db.repositories.source_uploads import SourceReservationRepository
 from app.db.repositories.upload_attempts import UploadAttemptRepository
 from app.db.repositories.upload_recovery import UploadRecoveryRepository
@@ -36,9 +39,18 @@ class SourceUploadAccess:
 
 async def get_source_upload_access(
     user: Annotated[CurrentUser, Depends(require_user)],
+    config: Annotated[Settings, Depends(get_settings)],
     token: Annotated[str, Depends(require_bearer)],
     client: Annotated[httpx.AsyncClient, Depends(get_auth_client)],
 ) -> SourceUploadAccess:
+    if config.database_url:
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "code": "upload_unavailable",
+                "message": "Private source storage is awaiting configuration.",
+            },
+        )
     reservations = SourceReservationRepository(client, user.id, token)
     try:
         generation = await reservations.get_generation()
@@ -70,9 +82,13 @@ async def get_source_upload_access(
 
 def get_upload_recovery_service(
     user: Annotated[CurrentUser, Depends(require_user)],
+    config: Annotated[Settings, Depends(get_settings)],
     token: Annotated[str, Depends(require_bearer)],
     client: Annotated[httpx.AsyncClient, Depends(get_auth_client)],
 ) -> UploadRecoveryService:
+    if config.database_url:
+        engine = runtime_engine(config.database_url)
+        return UploadRecoveryService(neon.Recovery(engine, user.id), PendingStorage())
     return UploadRecoveryService(
         UploadRecoveryRepository(client, user.id, token),
         SourceStorage(client, user.id, token),
@@ -81,11 +97,26 @@ def get_upload_recovery_service(
 
 def get_upload_attempt_service(
     user: Annotated[CurrentUser, Depends(require_user)],
+    config: Annotated[Settings, Depends(get_settings)],
     token: Annotated[str, Depends(require_bearer)],
     client: Annotated[httpx.AsyncClient, Depends(get_auth_client)],
 ) -> UploadAttemptService:
+    if config.database_url:
+        engine = runtime_engine(config.database_url)
+        return UploadAttemptService(
+            neon.Attempts(engine, user.id),
+            neon.Recovery(engine, user.id),
+            PendingStorage(),
+        )
     return UploadAttemptService(
         UploadAttemptRepository(client, user.id, token),
         UploadRecoveryRepository(client, user.id, token),
         SourceStorage(client, user.id, token),
     )
+
+
+class PendingStorage:
+    """Keep a recovery pending until private object reconciliation is available."""
+
+    async def remove(self, attempt):
+        raise SourceUnavailable()

@@ -99,6 +99,21 @@ class ParsedDocumentRepository:
         except (ValueError, TypeError):
             raise ParsedDocumentRejected() from None
 
+        result = await self._save(function, body)
+        try:
+            receipt = ParsedSaveReceipt.model_validate(result)
+            if (
+                receipt.workspace_id != attempt.workspace_id
+                or receipt.document_id != attempt.document_id
+                or receipt.transaction_count != transaction_count
+            ):
+                raise ValueError()
+            return receipt
+        except (ValueError, ValidationError):
+            # The save may have completed even though the receipt is unusable.
+            raise SourceOutcomeUnknown("finalization") from None
+
+    async def _save(self, function: str, body: str):
         try:
             response = await self._client.post(
                 f"/rest/v1/rpc/{function}",
@@ -132,14 +147,6 @@ class ParsedDocumentRepository:
             raise SourceUnavailable()
 
         try:
-            receipt = ParsedSaveReceipt.model_validate(response.json())
-            if (
-                receipt.workspace_id != attempt.workspace_id
-                or receipt.document_id != attempt.document_id
-                or receipt.transaction_count != transaction_count
-            ):
-                raise ValueError()
-            return receipt
-        except (ValueError, ValidationError):
-            # The save may have completed even though the receipt is unusable.
+            return response.json()
+        except ValueError:
             raise SourceOutcomeUnknown("finalization") from None

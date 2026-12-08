@@ -58,6 +58,16 @@ class SourceReservationRepository:
             "p_file_extension": attempt.kind.value,
             "p_generation": attempt.upload_generation,
         }
+        payload = await self._reserve(payload)
+        try:
+            if not isinstance(payload, dict):
+                raise ValueError()
+            return SourceReservation.model_validate({**payload, "attempt": attempt})
+        except (ValueError, ValidationError):
+            # The transaction may already have committed despite a bad receipt.
+            raise SourceOutcomeUnknown("reservation") from None
+
+    async def _reserve(self, payload):
         try:
             response = await self._client.post(
                 "/rest/v1/rpc/reserve_source_upload_at_generation",
@@ -75,10 +85,6 @@ class SourceReservationRepository:
         if response.status_code != 200:
             raise SourceUnavailable()
         try:
-            payload = response.json()
-            if not isinstance(payload, dict):
-                raise ValueError()
-            return SourceReservation.model_validate({**payload, "attempt": attempt})
-        except (ValueError, ValidationError):
-            # The transaction may already have committed despite a bad receipt.
+            return response.json()
+        except ValueError:
             raise SourceOutcomeUnknown("reservation") from None
