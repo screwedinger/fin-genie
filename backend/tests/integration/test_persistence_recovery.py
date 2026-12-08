@@ -258,6 +258,11 @@ class LocalSupabase:
             order = " order by " + params["order"].replace(".", " ").replace(",", ", ")
         limit, offset = int(params.get("limit", "100")), int(params.get("offset", "0"))
         columns = params["select"]
+        include_filenames = table == "workspaces" and columns.endswith(
+            ",documents(original_filename)"
+        )
+        if include_filenames:
+            columns = columns.removesuffix(",documents(original_filename)")
         assert all(
             c.replace("_", "").replace(":", "").isalpha() for c in columns.split(",")
         )
@@ -265,6 +270,11 @@ class LocalSupabase:
             f"{c.split(':')[1]} as {c.split(':')[0]}" if ":" in c else c
             for c in columns.split(",")
         )
+        if include_filenames:
+            columns += (
+                ", (select jsonb_build_object('original_filename', d.original_filename) "
+                "from public.documents d where d.workspace_id = workspaces.id) as documents"
+            )
         result = self.query(
             f"select coalesce(jsonb_agg(to_jsonb(r)), '[]'::jsonb)::text as body from "
             f"(select {columns} from public.{table}{where}{order} limit {limit} offset {offset}) r",

@@ -38,12 +38,15 @@ function Experience({ children, seen, cooldown }) {
     verified && document?.status === "parsed" && !financial.deletionPending,
   );
   const bank = ready && owned.workspace.document_type === "bank_statement";
+  const ledgerVisible = /\/(dashboard|transactions)\/?$/.test(
+    location.pathname,
+  );
   const load = useCallback(
     async (signal) =>
       validatePage(
         await apiRequest(
           `/workspaces/${encodeURIComponent(workspaceId)}/transactions?limit=50&offset=${offset}`,
-          { signal },
+          { signal, preserveDecimals: true },
         ),
       ),
     [workspaceId, offset],
@@ -51,7 +54,7 @@ function Experience({ children, seen, cooldown }) {
   const page = useOwnedRead(
     `${auth.user?.id}:${workspaceId}:${document?.id}:${financial.financialEpoch}:${offset}`,
     load,
-    bank,
+    bank && ledgerVisible,
   );
   const summary = useFinancialSummary({
     userId: auth.user?.id,

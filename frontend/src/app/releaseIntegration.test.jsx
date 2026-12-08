@@ -150,6 +150,23 @@ beforeEach(() => {
 });
 afterEach(() => setSupabaseClientForTesting(null));
 
+it("loads transaction rows only on views that display the ledger", async () => {
+  const user = userEvent.setup();
+  render(tree(`/workspaces/${workspace.id}/chat`));
+  await screen.findByRole("textbox", { name: "Your question" });
+  await user.click(screen.getByRole("link", { name: "AI Summary" }));
+  await screen.findByRole("button", { name: "Generate report" });
+  expect(requests.filter(({ path }) => path.endsWith("/transactions"))).toEqual(
+    [],
+  );
+
+  await user.click(screen.getByRole("link", { name: "Transactions" }));
+  await screen.findByText("No transactions to display.");
+  expect(
+    requests.filter(({ path }) => path.endsWith("/transactions")),
+  ).toHaveLength(1);
+});
+
 it("connects real dashboard, summary, assistant and ledger routes using one authenticated workspace", async () => {
   const user = userEvent.setup();
   render(tree());
@@ -224,10 +241,11 @@ it("preserves completed chats through routes and isolates Assistant requests whe
   const route = `/workspaces/${workspace.id}/chat`;
   const view = render(tree(route));
   const send = async (message) => {
-    await user.type(
-      await screen.findByRole("textbox", { name: "Your question" }),
-      message,
-    );
+    const composer = await screen.findByRole("textbox", {
+      name: "Your question",
+    });
+    await user.clear(composer);
+    await user.type(composer, message);
     await user.click(screen.getByRole("button", { name: "Send question" }));
   };
   await send("First question");

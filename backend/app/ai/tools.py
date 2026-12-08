@@ -766,6 +766,7 @@ def _execute_query_transactions(
     currency = str(data.get("currency") or "unknown")
     keyword = str(arguments.get("keyword") or "").strip().casefold()
     month = str(arguments.get("month") or "").strip()
+    transaction_date = arguments.get("date")
     direction = str(arguments.get("direction") or "").strip().casefold()
     category_filter = str(arguments.get("category") or "").strip().casefold()
     min_amt = (
@@ -799,7 +800,9 @@ def _execute_query_transactions(
         if not isinstance(tx, dict):
             continue
         tx_date = str(tx.get("date") or "")
-        if month and not tx_date.startswith(month):
+        if (month and not tx_date.startswith(month)) or (
+            transaction_date and transaction_date != tx_date
+        ):
             continue
         desc = str(tx.get("description") or "")
         if keyword and keyword not in desc.casefold():
@@ -811,9 +814,13 @@ def _execute_query_transactions(
         amt = credit if credit > 0 else debit
         if direction and tx_dir != direction:
             continue
-        if min_amt is not None and amt < min_amt:
+        if min_amt is not None and (
+            amt < min_amt or (arguments.get("min_exclusive") and amt == min_amt)
+        ):
             continue
-        if max_amt is not None and amt > max_amt:
+        if max_amt is not None and (
+            amt > max_amt or (arguments.get("max_exclusive") and amt == max_amt)
+        ):
             continue
 
         tx_cat: str | None = None

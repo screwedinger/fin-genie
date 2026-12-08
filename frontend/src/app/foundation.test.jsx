@@ -7,6 +7,8 @@ import { Protected } from "./AuthBoundary.jsx";
 import AppLayout from "../components/layout/RoutedLayout.jsx";
 import { FinancialContext, WorkspaceContext } from "../state/contexts.js";
 import { Dialog } from "../components/ui/Dialog.jsx";
+import { PreferencesContext } from "../hooks/usePreferences.js";
+import { MetricCard } from "../features/dashboard/components/MetricCard.jsx";
 describe("foundation", () => {
   it("keeps private routes closed when auth cannot be verified", () => {
     render(
@@ -63,5 +65,38 @@ describe("foundation", () => {
     expect(
       screen.getByRole("dialog", { name: "Confirm removal" }),
     ).toHaveAttribute("open");
+  });
+  it("removes already-open dashboard evidence when Privacy mode is enabled", async () => {
+    const metric = {
+      key: "working_capital",
+      value: "9007199254740993.1234",
+      unit: "USD",
+      calculation_id: "fixture.calculation",
+      source_refs: [
+        {
+          document_id: "private-document",
+          sheet_name: "Private ledger",
+          source_rows: [6],
+        },
+      ],
+    };
+    const card = (privacy) => (
+      <PreferencesContext.Provider value={{ interface: { privacy } }}>
+        <MetricCard metric={metric} />
+      </PreferencesContext.Provider>
+    );
+    const view = render(card(false));
+    expect(
+      screen.getByText("USD 9,007,199,254,740,993.1234"),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Evidence (1)" }));
+    expect(screen.getByText("Private ledger")).toBeInTheDocument();
+    view.rerender(card(true));
+    expect(screen.queryByText("Private ledger")).not.toBeInTheDocument();
+    expect(screen.queryByText("private-document")).not.toBeInTheDocument();
+    expect(screen.queryByText("fixture.calculation")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /evidence|source/i }),
+    ).not.toBeInTheDocument();
   });
 });

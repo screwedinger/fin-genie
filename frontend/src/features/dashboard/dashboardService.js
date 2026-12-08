@@ -20,6 +20,7 @@ export async function getWorkspaceAnalysis(workspaceId, signal = null) {
 
   const options = {
     method: "GET",
+    preserveDecimals: true,
   };
 
   if (signal) {

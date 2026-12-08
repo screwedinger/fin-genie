@@ -25,8 +25,15 @@ export default function RoutedLayout({ children }) {
   const currentSeparate =
     owned.workspace &&
     !owned.workspaces.some(({ id }) => id === owned.workspace.id);
+  const currentFilename = owned.documents?.[0]?.original_filename;
   const pickerWorkspaces = currentSeparate
-    ? [owned.workspace, ...owned.workspaces]
+    ? [
+        {
+          ...owned.workspace,
+          original_filename: currentFilename,
+        },
+        ...owned.workspaces,
+      ]
     : owned.workspaces;
   async function logout() {
     if (signingOut.current) return;
@@ -46,7 +53,9 @@ export default function RoutedLayout({ children }) {
       user={user}
       onLogout={logout}
       selectedWorkspaceId={owned.workspaceId}
-      workspaceLabel={deletionPending ? undefined : owned.workspace?.name}
+      workspaceLabel={
+        deletionPending ? undefined : currentFilename || owned.workspace?.name
+      }
       workspaceList={{
         paged: owned.page?.total > owned.workspaces?.length,
         items: pickerWorkspaces,

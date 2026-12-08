@@ -9,6 +9,7 @@ import anyio
 from fastapi import APIRouter, HTTPException, Response
 from fastapi.responses import StreamingResponse
 
+from app.ai.chat_intent_v2 import bounded_chat_history, resolve_chat_intent
 from app.ai.chatbot import AIValidationError, chat_with_workspace
 from app.ai.chatbot_v2 import (
     chat_v2_with_workspace,
@@ -93,8 +94,19 @@ async def get_ready_workspace_data(
     return dumped
 
 
-async def _v2_data(workspace_id, repository, *, diagnostic=False):
+async def _v2_data(workspace_id, repository, *, diagnostic=False, chat=None):
     context = await read_owned_document(workspace_id, repository)
+    data = context.parsed_json.model_dump(mode="python")
+    data["source_metadata"] = {
+        **(data.get("source_metadata") or {}),
+        "document_id": str(context.document_id),
+    }
+    if chat is not None:
+        history = bounded_chat_history([turn.model_dump() for turn in chat.history])
+        intent = resolve_chat_intent(chat.message, data, history)
+        if not intent.calls:
+            return context.workspace.id, context.document_id, data
+
     analysis = await asyncio.to_thread(
         build_workspace_analysis, context, include_bank_balances=True
     )
@@ -102,14 +114,40 @@ async def _v2_data(workspace_id, repository, *, diagnostic=False):
         metric.key for metric in analysis.metrics if metric.status == "available"
     }
     is_balance = isinstance(context.parsed_json, ParsedBalanceSheet)
-    can_diagnose = diagnostic and is_balance and "balance_difference" in available
-    if not analysis.currency or (
-        not can_diagnose
+    has_period = (
+        bool(data.get("reporting_date"))
+        if is_balance
+        else bool(data.get("period_start") and data.get("period_end"))
+    )
+    reconciliation = {"balance_sheet_verify_reconciliation"}
+    can_diagnose = (
+        is_balance
+        and "balance_difference" in available
         and (
-            analysis.reliability != "valid"
-            or not SUMMARY_METRICS[analysis.document_type] <= available
+            diagnostic
+            or (
+                chat is not None
+                and {call.name for call in intent.calls} == reconciliation
+            )
+        )
+    )
+    if (
+        (chat is not None and not has_period)
+        or not analysis.currency
+        or (
+            not can_diagnose
+            and (
+                analysis.reliability != "valid"
+                or not SUMMARY_METRICS[analysis.document_type] <= available
+            )
         )
     ):
+        if chat is not None:
+            data["_v2_chat_limit"] = (
+                "This document lacks the complete, reliable figures needed for "
+                "that calculation. Check its Dashboard for details."
+            )
+            return context.workspace.id, context.document_id, data
         raise HTTPException(
             409,
             detail={
@@ -117,11 +155,6 @@ async def _v2_data(workspace_id, repository, *, diagnostic=False):
                 "message": "The workspace needs complete, reliable results before using AI.",
             },
         )
-    data = context.parsed_json.model_dump(mode="python")
-    data["source_metadata"] = {
-        **(data.get("source_metadata") or {}),
-        "document_id": str(context.document_id),
-    }
     data["_v2_metrics"] = analysis.metrics
     data["_v2_reliability"] = analysis.reliability
     return context.workspace.id, context.document_id, data
@@ -159,6 +192,15 @@ def _ai_validation_failed() -> HTTPException:
             "message": "Numeric verification failed.",
         },
     )
+
+
+def _chat_payload(answer: ChatV2Response, document_id: UUID) -> str:
+    try:
+        return answer.to_wire_json(document_id=document_id)
+    except ValueError:
+        raise AIValidationError(
+            "The answer contains invalid document evidence."
+        ) from None
 
 
 def _handle_provider_error(exc: GroqError | GeminiError) -> HTTPException:
@@ -403,16 +445,14 @@ async def chat_v2_endpoint(
     repository: Repository,
 ) -> Response:
     """History-aware, structured multi-block conversational assistant (V2)."""
-    _, doc_id, data = await _v2_data(workspace_id, repository)
+    _, doc_id, data = await _v2_data(workspace_id, repository, chat=request)
     history = [{"role": t.role, "content": t.content} for t in request.history]
     try:
         async with asyncio.timeout(75):
             result = await chat_v2_with_workspace(
                 request.message, data, history=history
             )
-        return Response(
-            result.to_wire_json(document_id=doc_id), media_type="application/json"
-        )
+        return Response(_chat_payload(result, doc_id), media_type="application/json")
     except AIValidationError:
         raise _ai_validation_failed() from None
     except (ValueError, ArithmeticError, TimeoutError):
@@ -450,7 +490,7 @@ async def chat_v2_stream_endpoint(
     repository: Repository,
 ) -> StreamingResponse:
     """Stream real-time processing events and final structured Chat V2 response over SSE."""
-    _, doc_id, data = await _v2_data(workspace_id, repository)
+    _, doc_id, data = await _v2_data(workspace_id, repository, chat=body)
     history = [{"role": t.role, "content": t.content} for t in body.history]
     queue: asyncio.Queue[str | None] = asyncio.Queue(maxsize=8)
 
@@ -466,7 +506,7 @@ async def chat_v2_stream_endpoint(
                     history=history,
                     on_event=on_event,
                 )
-            await queue.put(format_sse_event("done", result, document_id=doc_id))
+            await queue.put(f"event: done\ndata: {_chat_payload(result, doc_id)}\n\n")
         except AIValidationError:
             await queue.put(
                 format_sse_event(

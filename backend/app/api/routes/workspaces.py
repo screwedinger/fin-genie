@@ -27,7 +27,7 @@ Limit = Annotated[int, Query(ge=1, le=100)]
 Offset = Annotated[int, Query(ge=0)]
 
 
-@router.get("", response_model=WorkspacePageResponse)
+@router.get("", response_model=WorkspacePageResponse, response_model_exclude_none=True)
 async def list_workspaces(
     repository: Repository, limit: Limit = 50, offset: Offset = 0
 ) -> WorkspacePageResponse:

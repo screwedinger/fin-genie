@@ -275,7 +275,7 @@ def verify_v2_document_flow(client, headers, *, on_uploaded=lambda *_: None):
                     f"{url}/chat/v2/stream",
                     headers=headers,
                     json={
-                        "message": "What is the working capital on this balance sheet?"
+                        "message": "What are the working capital, current ratio, and reconciliation difference?"
                     },
                 )
             )

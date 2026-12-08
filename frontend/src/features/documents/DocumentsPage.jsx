@@ -53,7 +53,9 @@ export default function DocumentsPage() {
               <li className="panel" key={workspace.id}>
                 <h2>
                   <Link to={`/documents/${encodeURIComponent(workspace.id)}`}>
-                    {privacy ? "Workspace hidden" : workspace.name}
+                    {privacy
+                      ? "Workspace hidden"
+                      : workspace.original_filename || workspace.name}
                   </Link>
                 </h2>
                 <p>

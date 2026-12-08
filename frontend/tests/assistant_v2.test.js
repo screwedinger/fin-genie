@@ -180,7 +180,6 @@ test("SSE reads fragmented CRLF and Unicode, reports real progress and ignores l
   assert.deepEqual(labels, [
     "Workspace document loaded",
     "Checking spending categories",
-    "Finished checking spending categories",
     "Verifying figures and evidence",
   ]);
 });

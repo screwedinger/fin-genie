@@ -5,6 +5,7 @@ import { CALCULATIONS } from "./catalog.js";
 import { CHAT_DISCLAIMER } from "./chatService.js";
 import { AssistantExhibits } from "./AssistantExhibits.jsx";
 import { ReportEvidence } from "../ai-v2/components/ReportEvidence.jsx";
+import { formatExact } from "../ai-v2/decimal.js";
 
 function inlineText(text) {
   return text.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/g).map((part, index) => {
@@ -125,11 +126,47 @@ function Answer({
   const v2 = response.version === "2.0";
   const copyStatus =
     copyResult?.response === response ? copyResult.message : "";
+  const first = v2 ? response.blocks[0] : null;
+  const standaloneLimit =
+    first?.type === "unavailable" && response.blocks.length === 1;
+  const intro =
+    first?.type === "text"
+      ? first.markdown
+      : standaloneLimit
+        ? first.reason
+        : response.text;
+  const blocks = v2
+    ? response.blocks.slice(first?.type === "text" || standaloneLimit ? 1 : 0)
+    : [];
+  const repeated = new Set(
+    blocks.flatMap((block) =>
+      block.type === "unavailable" ? [block.reason, ...block.limitations] : [],
+    ),
+  );
+  if (standaloneLimit) repeated.add(first.reason);
+  const limitations = v2
+    ? [
+        ...new Set([
+          ...response.limitations,
+          ...(standaloneLimit ? first.limitations : []),
+        ]),
+      ].filter((note) => !repeated.has(note))
+    : [];
 
   async function copyResponse() {
+    const metrics = blocks.flatMap((block) =>
+      block.type === "metrics"
+        ? block.items.map(
+            (metric) =>
+              `${metric.label}: ${metric.status === "available" ? formatExact(metric.value, metric.unit) : metric.reason}`,
+          )
+        : [],
+    );
     try {
       await navigator.clipboard.writeText(
-        [response.text, response.disclaimer].filter(Boolean).join("\n\n"),
+        [intro, metrics.join("\n"), response.disclaimer]
+          .filter(Boolean)
+          .join("\n\n"),
       );
       setCopyResult({ response, message: "Copied" });
       notify("Response copied.");
@@ -142,32 +179,9 @@ function Answer({
     }
   }
 
-  const blocks = v2
-    ? response.blocks.filter(
-        (block) =>
-          !(
-            block.type === "text" &&
-            block.markdown.trim() === response.text.trim()
-          ) &&
-          !(
-            block.type === "unavailable" &&
-            block.reason.trim() === response.text.trim() &&
-            !block.limitations.length
-          ),
-      )
-    : [];
-  const repeated = new Set(
-    blocks.flatMap((block) =>
-      block.type === "unavailable" ? [block.reason, ...block.limitations] : [],
-    ),
-  );
-  const limitations = v2
-    ? [...new Set(response.limitations)].filter((note) => !repeated.has(note))
-    : [];
-
   return (
     <>
-      <AnswerText text={response.text} />
+      <AnswerText text={intro} />
       {blocks.length > 0 && (
         <AssistantExhibits
           blocks={blocks}
@@ -293,7 +307,7 @@ export function AssistantTurn({
           <div className="fg-chat-message-label">FinGenie</div>
           {turn.response && (
             <Answer
-              key={turn.revision}
+              key={`answer-${turn.revision}`}
               context={context}
               response={turn.response}
               document={document}
@@ -333,7 +347,7 @@ export function AssistantTurn({
           {turn.status !== "pending" && progress && (
             <details
               className="fg-chat-details fg-chat-activity"
-              key={turn.revision ?? turn.status}
+              key={`activity-${turn.revision ?? turn.status}`}
             >
               <summary>
                 <AssistantIcon name="flow" size={15} />

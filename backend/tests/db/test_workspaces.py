@@ -83,19 +83,22 @@ def test_workspace_page_uses_owner_token_order_and_exact_count():
         assert request.headers["authorization"] == "Bearer synthetic-token"
         assert request.headers["prefer"] == "count=exact"
         assert dict(request.url.params) == {
-            "select": "id,name,user_type,document_type,created_at",
+            "select": "id,name,user_type,document_type,created_at,documents(original_filename)",
             "user_id": f"eq.{USER_A}",
             "order": "created_at.desc,id.desc",
             "limit": "1",
             "offset": "2",
         }
         return httpx.Response(
-            206, json=[workspace()], headers={"Content-Range": "2-2/7"}
+            206,
+            json=[workspace(documents={"original_filename": "actual.csv"})],
+            headers={"Content-Range": "2-2/7"},
         )
 
     page = run_repository(handle, lambda repo: repo.list_workspaces(limit=1, offset=2))
     assert (page.limit, page.offset, page.total) == (1, 2, 7)
     assert page.items[0].id == WORKSPACE_ID
+    assert page.items[0].original_filename == "actual.csv"
 
 
 @pytest.mark.parametrize("status", [200, 416])

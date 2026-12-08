@@ -68,12 +68,13 @@ def mock_backend(database_handler, *, auth_status=200, workspace_only=True):
     app.dependency_overrides[get_auth_client] = connection
 
 
-def test_listing_returns_only_public_fields_and_default_pagination(client):
+@pytest.mark.parametrize("filename", ["synthetic.csv", None])
+def test_listing_returns_only_public_fields_and_default_pagination(client, filename):
     def database(request):
         assert request.headers["authorization"] == "Bearer token-a"
         assert request.headers["prefer"] == "count=exact"
         assert dict(request.url.params) == {
-            "select": "id,name,user_type,document_type,created_at",
+            "select": "id,name,user_type,document_type,created_at,documents(original_filename)",
             "user_id": f"eq.{USER_A}",
             "order": "created_at.desc,id.desc",
             "limit": "50",
@@ -81,7 +82,14 @@ def test_listing_returns_only_public_fields_and_default_pagination(client):
         }
         return httpx.Response(
             200,
-            json=[workspace(user_id=USER_A, file_path="private", parsed_json={})],
+            json=[
+                workspace(
+                    user_id=USER_A,
+                    file_path="private",
+                    parsed_json={},
+                    documents={"original_filename": filename} if filename else None,
+                )
+            ],
             headers={"Content-Range": "0-0/1"},
         )
 
@@ -90,7 +98,7 @@ def test_listing_returns_only_public_fields_and_default_pagination(client):
     assert response.status_code == 200
     assert response.headers["content-type"] == "application/json"
     assert response.json() == {
-        "items": [workspace()],
+        "items": [workspace(original_filename=filename) if filename else workspace()],
         "limit": 50,
         "offset": 0,
         "total": 1,

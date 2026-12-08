@@ -109,7 +109,7 @@ export function MetricCard({
         )}
       </div>
 
-      {(calculation_id || source_refs?.length > 0) && (
+      {!privacy && (calculation_id || source_refs?.length > 0) && (
         <div className="fg-kpi-card-footer">
           {calculation_id && (
             <span
@@ -138,7 +138,7 @@ export function MetricCard({
         </div>
       )}
 
-      {showEvidence && source_refs && source_refs.length > 0 && (
+      {!privacy && showEvidence && source_refs && source_refs.length > 0 && (
         <div className="fg-kpi-evidence-drawer">
           <div className="fg-evidence-title">Source Rows & Fields:</div>
           <ul className="fg-evidence-list">
@@ -161,10 +161,7 @@ export function MetricCard({
                 )}
                 {ref.field_paths && ref.field_paths.length > 0 && (
                   <div className="fg-evidence-fields">
-                    Fields:{" "}
-                    {privacy
-                      ? "Hidden in Privacy mode"
-                      : ref.field_paths.join(", ")}
+                    Fields: {ref.field_paths.join(", ")}
                   </div>
                 )}
               </li>

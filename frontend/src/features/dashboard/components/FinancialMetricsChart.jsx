@@ -146,10 +146,12 @@ export function FinancialMetricsChart({
               Working Capital Position
             </span>
             <div className="fg-chart-card-val">
-              {wcAvailable ? formatCurrency(wcValue, currency) : "—"}
+              {wcAvailable ? formatCurrency(wcMetric.value, currency) : "—"}
             </div>
             <ChartTrack
-              value={wcAvailable ? formatCurrency(wcValue, currency) : null}
+              value={
+                wcAvailable ? formatCurrency(wcMetric.value, currency) : null
+              }
               label="Working capital"
             >
               <div
@@ -207,10 +209,14 @@ export function FinancialMetricsChart({
               Assets vs (Liabilities + Equity)
             </span>
             <div className="fg-chart-card-val">
-              {diffAvailable ? formatCurrency(diffValue, currency) : "—"}
+              {diffAvailable ? formatCurrency(diffMetric.value, currency) : "—"}
             </div>
             <ChartTrack
-              value={diffAvailable ? formatCurrency(diffValue, currency) : null}
+              value={
+                diffAvailable
+                  ? formatCurrency(diffMetric.value, currency)
+                  : null
+              }
               label="Balance difference"
             >
               <div
@@ -262,6 +268,15 @@ export function FinancialMetricsChart({
     ? Math.max(0, Number(debitMetric.value))
     : null;
   const netVal = netAvailable ? Number(netMetric.value) : null;
+  const displayCredit = creditAvailable
+    ? formatCurrency(creditMetric.value, currency)
+    : null;
+  const displayDebit = debitAvailable
+    ? formatCurrency(debitMetric.value, currency)
+    : null;
+  const displayNet = netAvailable
+    ? formatCurrency(netMetric.value, currency)
+    : null;
 
   const hasAnyAvailable = creditAvailable || debitAvailable || netAvailable;
   const largestAmount = Math.max(
@@ -307,18 +322,13 @@ export function FinancialMetricsChart({
               </span>
               <span className="fg-chart-row-val">
                 {creditAvailable
-                  ? formatCurrency(creditVal, currency)
+                  ? displayCredit
                   : creditMetric?.reason
                     ? `— (${creditMetric.reason})`
                     : "—"}
               </span>
             </div>
-            <ChartTrack
-              value={
-                creditAvailable ? formatCurrency(creditVal, currency) : null
-              }
-              label="Total inflow"
-            >
+            <ChartTrack value={displayCredit} label="Total inflow">
               {creditAvailable ? (
                 <div
                   className="fg-bar-fill credit"
@@ -327,6 +337,7 @@ export function FinancialMetricsChart({
                   aria-valuenow={creditVal}
                   aria-valuemin={0}
                   aria-valuemax={maxVal}
+                  aria-valuetext={displayCredit}
                   aria-label="Total Inflow"
                 />
               ) : (
@@ -347,16 +358,13 @@ export function FinancialMetricsChart({
               </span>
               <span className="fg-chart-row-val">
                 {debitAvailable
-                  ? formatCurrency(debitVal, currency)
+                  ? displayDebit
                   : debitMetric?.reason
                     ? `— (${debitMetric.reason})`
                     : "—"}
               </span>
             </div>
-            <ChartTrack
-              value={debitAvailable ? formatCurrency(debitVal, currency) : null}
-              label="Total outflow"
-            >
+            <ChartTrack value={displayDebit} label="Total outflow">
               {debitAvailable ? (
                 <div
                   className="fg-bar-fill debit"
@@ -365,6 +373,7 @@ export function FinancialMetricsChart({
                   aria-valuenow={debitVal}
                   aria-valuemin={0}
                   aria-valuemax={maxVal}
+                  aria-valuetext={displayDebit}
                   aria-label="Total Outflow"
                 />
               ) : (
@@ -390,16 +399,13 @@ export function FinancialMetricsChart({
                 className={`fg-chart-row-val ${netAvailable && netVal >= 0 ? "positive" : netAvailable ? "negative" : ""}`}
               >
                 {netAvailable
-                  ? formatCurrency(netVal, currency)
+                  ? displayNet
                   : netMetric?.reason
                     ? `— (${netMetric.reason})`
                     : "—"}
               </span>
             </div>
-            <ChartTrack
-              value={netAvailable ? formatCurrency(netVal, currency) : null}
-              label="Net cash flow"
-            >
+            <ChartTrack value={displayNet} label="Net cash flow">
               {netAvailable ? (
                 <div
                   className={`fg-bar-fill ${netVal >= 0 ? "net-positive" : "net-negative"}`}
@@ -408,7 +414,7 @@ export function FinancialMetricsChart({
                   aria-valuenow={Math.abs(netVal)}
                   aria-valuemin={0}
                   aria-valuemax={maxVal}
-                  aria-valuetext={formatCurrency(netVal, currency)}
+                  aria-valuetext={displayNet}
                   aria-label="Net Cash Flow"
                 />
               ) : (

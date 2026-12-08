@@ -5,6 +5,7 @@
  * Retry-After parsing, and auth failure signalling without circular dependencies.
  */
 import { getAccessToken } from "./supabase.js";
+import { isSafeNumber, parse } from "lossless-json";
 
 const getBaseUrl = () => {
   if (
@@ -292,9 +293,17 @@ export async function apiRequestWithResponse(
   options = {},
   explicitToken = null,
 ) {
-  const response = await apiRequestRaw(endpoint, options, explicitToken);
+  const { preserveDecimals = false, ...requestOptions } = options;
+  const response = await apiRequestRaw(endpoint, requestOptions, explicitToken);
   // 204 No Content
-  const data = response.status === 204 ? null : await response.json();
+  const data =
+    response.status === 204
+      ? null
+      : preserveDecimals
+        ? parse(await response.text(), null, (token) =>
+            isSafeNumber(token, { approx: false }) ? Number(token) : token,
+          )
+        : await response.json();
   return { status: response.status, data };
 }
 
@@ -398,7 +407,7 @@ export async function getWorkspaceTransactions(
 ) {
   return apiRequest(
     `/workspaces/${encodeURIComponent(workspaceId)}/transactions?limit=${limit}&offset=${offset}`,
-    { method: "GET" },
+    { method: "GET", preserveDecimals: true },
     token,
   );
 }

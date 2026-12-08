@@ -716,16 +716,17 @@ button.fg-chat-suggestion {
 .fg-chat button.fg-chat-tools {
   min-height: 40px;
   padding-inline: 10px;
-  border-color: var(--fg-border);
-  background: var(--fg-surface);
-  color: var(--fg-text);
+  border-color: var(--fg-primary);
+  background: var(--fg-selected);
+  color: var(--fg-primary);
   font-size: 0.85rem;
+  font-weight: 650;
   white-space: nowrap;
 }
 
 .fg-chat button.fg-chat-tools:hover,
 .fg-chat button.fg-chat-tools[aria-expanded="true"] {
-  background: var(--fg-selected);
+  background: var(--fg-surface);
 }
 
 .fg-chat-compose:has(textarea:disabled) {
@@ -993,7 +994,7 @@ button.fg-chat-suggestion {
   display: grid;
   gap: var(--chat-exhibit-spacing, 0.85rem);
   min-width: 0;
-  margin-block: 0.45rem 1rem;
+  margin-block: 0.35rem 0.65rem;
 }
 
 .fg-chat-exhibits > :is(section, details),
@@ -1123,12 +1124,12 @@ button.fg-chat-suggestion {
 
 .fg-chat--v2 {
   --chat-content-width: clamp(42rem, 78cqi, 65rem);
-  --chat-turn-spacing: clamp(1.2rem, 2.7vw, 1.9rem);
+  --chat-turn-spacing: clamp(0.9rem, 2vw, 1.35rem);
   --chat-exhibit-spacing: 0.55rem;
 }
 
 :root[data-density="compact"] .fg-chat--v2 {
-  --chat-turn-spacing: 1.15rem;
+  --chat-turn-spacing: 0.85rem;
   --chat-exhibit-spacing: 0.35rem;
 }
 

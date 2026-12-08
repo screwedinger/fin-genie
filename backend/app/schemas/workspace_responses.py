@@ -27,10 +27,6 @@ class PageResponse(BaseModel):
     total: int = Field(ge=0)
 
 
-class WorkspacePageResponse(PageResponse):
-    items: list[WorkspaceResponse]
-
-
 class DocumentResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -49,6 +45,19 @@ class DocumentResponse(BaseModel):
         except ValueError:
             # Older metadata may predate the upload filename checks.
             return "document"
+
+
+class WorkspaceLibraryResponse(WorkspaceResponse):
+    original_filename: str | None = None
+
+    @field_validator("original_filename")
+    @classmethod
+    def display_filename(cls, value: str | None) -> str | None:
+        return DocumentResponse.display_filename(value) if value is not None else None
+
+
+class WorkspacePageResponse(PageResponse):
+    items: list[WorkspaceLibraryResponse]
 
 
 class WorkspaceDetailsResponse(BaseModel):

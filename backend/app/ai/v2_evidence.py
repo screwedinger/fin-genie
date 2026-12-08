@@ -3,6 +3,7 @@
 import asyncio
 import json
 from dataclasses import asdict
+from datetime import date
 from decimal import localcontext
 from threading import Event
 from time import monotonic
@@ -43,6 +44,32 @@ METRIC_KEYS = {
     "balance_sheet_working_capital": "working_capital",
     "balance_sheet_current_ratio": "current_ratio",
     "balance_sheet_verify_reconciliation": "balance_difference",
+}
+
+REPORT_FIELDS = {
+    "bank_spending_categories": ("categories",),
+    "bank_monthly_cash_flow": ("months",),
+    "bank_compare_months": (
+        "month_a",
+        "month_b",
+        "credit_difference",
+        "debit_difference",
+        "net_cash_flow_difference",
+    ),
+    "bank_query_transactions": ("match_count", "total_amount", "transactions"),
+    "bank_recurring_transactions": ("recurring_streams",),
+    "bank_duplicate_transactions": ("duplicate_groups",),
+    "bank_unusual_transactions": ("unusual_transactions", "statistical_summary"),
+    "bank_projections": ("points", "runway"),
+    "bank_simulate_scenario": (
+        "scope",
+        "target_spend",
+        "debit_tool",
+        "net_tool",
+        "estimated_savings",
+        "projected_total_debit",
+        "projected_net_cash_flow",
+    ),
 }
 
 
@@ -157,6 +184,37 @@ def scoped_claims(results, data):
         period_start=start,
         period_end=end,
     )
+
+
+def validate_chat_tool_scope(results, data):
+    document, start, end = _resolve_document_scope(data, strict=True)
+    for result in results:
+        if any(str(ref.document_id) != document for ref in result.source_refs):
+            raise AIValidationError("Tool evidence refers to another document.")
+        if result.status != "available":
+            continue
+        try:
+            valid_period = bool(document and start and end) and (
+                date.fromisoformat(start) <= date.fromisoformat(end)
+            )
+        except ValueError:
+            valid_period = False
+        if not valid_period or not result.source_refs:
+            raise AIValidationError(
+                "The result is missing document or period evidence."
+            )
+        if result.name in LABELS:
+            verified_kpi_text(scoped_claims([result], data))
+            continue
+        if (
+            not result.report
+            or not set(REPORT_FIELDS[result.name]) <= result.report.keys()
+        ):
+            raise AIValidationError("An available tool returned an incomplete report.")
+        if result.calculation_id in {DUPLICATES, MONTHLY, RECURRING, SPENDING, UNUSUAL}:
+            if result.report.get("calculation_id") != result.calculation_id:
+                raise AIValidationError("Report evidence uses a different calculation.")
+            verified_report_text(result, data)
 
 
 def claims_payload(evidence):

@@ -82,7 +82,7 @@ it("renders every structured block, source links and the exact chart data, then 
   const log = screen.getByRole("log");
   expect(log).toHaveTextContent("Total debits");
   expect(log).toHaveTextContent("Recommendations");
-  expect(log).toHaveTextContent("Unavailable");
+  expect(log).toHaveTextContent("External data such as credit scores");
   expect(within(log).getByRole("slider")).toBeInTheDocument();
   const charts = [...log.querySelectorAll(".fg-v2-figure")];
   expect(charts.length).toBeGreaterThan(0);
@@ -156,6 +156,7 @@ it("adjusts and resets scenarios locally, and queues server follow-ups before se
 it("plays fixture-backed multi-turn, errors and cancellation without a private request", async () => {
   const user = userEvent.setup();
   const fetch = vi.spyOn(globalThis, "fetch");
+  const errors = vi.spyOn(console, "error");
   const chat = createConversation({ retryAt: 0 }, workspaceId, "2.0");
   render(tree(chat, { demo: true, token: null }));
   await user.click(screen.getByText("Demo developer controls"));
@@ -193,7 +194,6 @@ it("plays fixture-backed multi-turn, errors and cancellation without a private r
   ).toEqual([
     "Workspace document loaded",
     "Checking spending categories",
-    "Finished checking spending categories",
     "Verifying figures and evidence",
   ]);
   await selectReplay("Why is that so high?");
@@ -220,6 +220,9 @@ it("plays fixture-backed multi-turn, errors and cancellation without a private r
     {},
     { timeout: 3000 },
   );
+  expect(
+    errors.mock.calls.some(([message]) => String(message).includes("same key")),
+  ).toBe(false);
   expect(fetch).not.toHaveBeenCalled();
 });
 

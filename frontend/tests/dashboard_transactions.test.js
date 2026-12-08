@@ -6,6 +6,32 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { formatBalance, formatCurrency } from "../src/utils/formatters.js";
+import { getWorkspaceTransactions } from "../src/services/api.js";
+import { adaptTransaction } from "../src/utils/transactionAdapter.js";
+
+test("transaction transport, adapter, and currency formatter preserve precise ledger values", async (t) => {
+  t.mock.method(globalThis, "fetch", async (_url, options) => {
+    assert.equal(options.preserveDecimals, undefined);
+    return new Response(
+      '{"items":[{"id":"ledger-row","debit":9007199254740993.1234,"credit":0,"balance":-0.00125}],"limit":50,"offset":0,"total":1}',
+    );
+  });
+
+  const page = await getWorkspaceTransactions(
+    "synthetic",
+    50,
+    0,
+    "fixture-token",
+  );
+  assert.equal(page.total, 1);
+  const row = adaptTransaction(page.items[0]);
+  assert.equal(row.amount, "9007199254740993.1234");
+  assert.equal(
+    formatCurrency(row.amount, "USD"),
+    "USD 9,007,199,254,740,993.1234",
+  );
+  assert.equal(formatBalance(row.balance, "INR"), "-₹0.00125");
+});
 
 test("milestone 3: pagination logic calculates page bounds accurately", () => {
   const limit = 50;

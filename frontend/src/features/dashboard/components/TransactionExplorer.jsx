@@ -257,7 +257,7 @@ export function TransactionExplorer({
                 Row #{selectedTx.source_row}
               </span>
             </div>
-            {selectedTx.document_id && (
+            {!privacy && selectedTx.document_id && (
               <div className="fg-drawer-item">
                 <span className="fg-drawer-label">Source Document ID</span>
                 <span className="fg-drawer-value mono">

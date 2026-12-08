@@ -194,7 +194,7 @@ export function DashboardPage({
       </header>
 
       {/* Evidence Focus Banner when query ?sourceRow=... is present */}
-      {activeSourceRow !== null && (
+      {!privacy && activeSourceRow !== null && (
         <EvidenceFocusBanner
           sourceRow={activeSourceRow}
           documentId={activeDocId}

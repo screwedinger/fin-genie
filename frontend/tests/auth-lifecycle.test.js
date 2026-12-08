@@ -1665,53 +1665,45 @@ test("Regression 5: mounted App integrates login returnTo -> real DashboardPage 
       };
     }
     if (u.includes("/workspaces/ws-real-42/transactions")) {
-      return {
-        ok: true,
-        status: 200,
-        headers: new Headers(),
-        json: async () => ({
-          items: [
-            {
-              id: "tx-1",
-              date: "2026-11-01",
-              description: "SALARY CREDIT",
-              debit: null,
-              credit: 50000,
-              balance: 50000,
-              source_row: 2,
-            },
-          ],
-          total: 1,
-        }),
-      };
+      return Response.json({
+        items: [
+          {
+            id: "tx-1",
+            date: "2026-11-01",
+            description: "SALARY CREDIT",
+            debit: null,
+            credit: 50000,
+            balance: 50000,
+            source_row: 2,
+          },
+        ],
+        total: 1,
+        limit: 50,
+        offset: 0,
+      });
     }
     if (u.includes("/workspaces/ws-real-42/dashboard")) {
-      return {
-        ok: true,
-        status: 200,
-        headers: new Headers(),
-        json: async () => ({
+      return Response.json({
+        workspace_id: "ws-real-42",
+        document_id: "doc-42",
+        document_type: "bank_statement",
+        analysis: {
           workspace_id: "ws-real-42",
-          document_id: "doc-42",
           document_type: "bank_statement",
-          analysis: {
-            workspace_id: "ws-real-42",
-            document_type: "bank_statement",
-            currency: "INR",
-            reliability: "valid",
-            warnings: [],
-            metrics: [
-              {
-                key: "total_credit",
-                label: "Total Inflows",
-                value: 50000,
-                unit: "INR",
-                status: "available",
-              },
-            ],
-          },
-        }),
-      };
+          currency: "INR",
+          reliability: "valid",
+          warnings: [],
+          metrics: [
+            {
+              key: "total_credit",
+              label: "Total Inflows",
+              value: 50000,
+              unit: "INR",
+              status: "available",
+            },
+          ],
+        },
+      });
     }
     if (u.includes("/workspaces/ws-real-42")) {
       return {

@@ -38,6 +38,19 @@ class DocumentMetadata(BaseModel):
     period_end: date | None
 
 
+class WorkspaceFilename(BaseModel):
+    original_filename: str
+
+
+class WorkspaceLibraryRecord(WorkspaceRecord):
+    # The unique documents.workspace_id makes this a one-to-one PostgREST embed.
+    documents: WorkspaceFilename | None = None
+
+    @property
+    def original_filename(self) -> str | None:
+        return self.documents.original_filename if self.documents is not None else None
+
+
 class WorkspaceDetails(BaseModel):
     workspace: WorkspaceRecord
     documents: list[DocumentMetadata]

@@ -218,7 +218,9 @@ export function AppLayout({
           : "Bank statement";
       return {
         id: item.id,
-        title: local.privacy ? `Workspace ${index + 1}` : item.name,
+        title: local.privacy
+          ? `Workspace ${index + 1}`
+          : item.original_filename || item.name,
         detail,
         keywords: detail,
         current: item.id === selectedWorkspaceId,

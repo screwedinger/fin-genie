@@ -20,6 +20,7 @@ from app.db.models import (
     Page,
     TransactionRecord,
     WorkspaceDetails,
+    WorkspaceLibraryRecord,
     WorkspaceRecord,
 )
 from app.db.parsed_models import ParsedBankStatement
@@ -48,12 +49,12 @@ class WorkspaceRepository:
 
     async def list_workspaces(
         self, *, limit: int = 50, offset: int = 0
-    ) -> Page[WorkspaceRecord]:
+    ) -> Page[WorkspaceLibraryRecord]:
         self._validate_pagination(limit, offset)
         response = await self._get(
             "workspaces",
             {
-                "select": WORKSPACE_COLUMNS,
+                "select": f"{WORKSPACE_COLUMNS},documents(original_filename)",
                 "user_id": f"eq.{self._user_id}",
                 "order": "created_at.desc,id.desc",
                 "limit": str(limit),
@@ -61,7 +62,7 @@ class WorkspaceRepository:
             },
             count=True,
         )
-        return self._page(response, WorkspaceRecord, limit, offset)
+        return self._page(response, WorkspaceLibraryRecord, limit, offset)
 
     async def _get_owned_workspace(self, workspace_id: UUID) -> WorkspaceRecord:
         response = await self._get(

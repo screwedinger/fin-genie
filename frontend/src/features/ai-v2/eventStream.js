@@ -58,10 +58,8 @@ function progress(event, data) {
     ? tools[data.tool]
     : "workspace analysis";
   if (event === "tool_start") return `Checking ${tool}`;
-  if (event === "tool_result")
-    return data.status === "unavailable"
-      ? `No result for ${tool}`
-      : `Finished checking ${tool}`;
+  if (event === "tool_result" && data.status === "unavailable")
+    return `No result for ${tool}`;
 }
 
 function readFrame(frame, documentId, onProgress) {

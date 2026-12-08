@@ -9,7 +9,7 @@ export async function getReportAnalysis(
 ) {
   const data = await apiRequest(
     `/workspaces/${encodeURIComponent(workspaceId)}/dashboard`,
-    { signal },
+    { signal, preserveDecimals: true },
     token,
   );
   if (

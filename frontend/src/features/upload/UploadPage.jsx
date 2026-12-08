@@ -182,7 +182,9 @@ export default function UploadPage() {
             {(workspaces ?? []).map((workspace) => (
               <li key={workspace.id}>
                 <Link to={`/documents/${encodeURIComponent(workspace.id)}`}>
-                  {privacy ? "Document hidden" : workspace.name}
+                  {privacy
+                    ? "Document hidden"
+                    : workspace.original_filename || workspace.name}
                 </Link>
               </li>
             ))}

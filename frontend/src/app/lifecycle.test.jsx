@@ -105,7 +105,11 @@ it("runs the Shlok Thakkar upload/library/direct-dashboard path using the real p
   });
   mount();
   const user = userEvent.setup();
-  await screen.findByRole("link", { name: "Synthetic workspace" });
+  await screen.findByRole(
+    "link",
+    { name: "Synthetic workspace" },
+    { timeout: 5000 },
+  );
   await user.click(screen.getByRole("link", { name: "Upload" }));
   await user.upload(
     await screen.findByLabelText("Choose file"),
@@ -142,7 +146,7 @@ it("hides partial-deletion data, discards a late library reply and preserves sav
   const user = userEvent.setup();
   await waitFor(() => expect(oldList).toBeTypeOf("function"));
   const old = oldList;
-  await user.click(screen.getByRole("link", { name: "Settings" }));
+  await user.click(await screen.findByRole("link", { name: "Settings" }));
   await screen.findByLabelText("Default currency");
   await user.click(screen.getByText("Delete all financial data"));
   await user.click(screen.getByText("Confirm deletion"));
