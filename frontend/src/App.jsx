@@ -95,7 +95,7 @@ function AppRoutes() {
         <Route
           path="/signup"
           element={
-            import.meta.env.VITE_OWNER_ONLY === "true" ? (
+            import.meta.env?.VITE_OWNER_ONLY === "true" ? (
               <Navigate to="/login" replace />
             ) : (
               <AuthEntry signup />

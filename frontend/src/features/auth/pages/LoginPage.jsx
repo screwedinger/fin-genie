@@ -95,7 +95,7 @@ export function LoginPage({
     }
   };
 
-  const ownerOnly = import.meta.env.VITE_OWNER_ONLY === "true";
+  const ownerOnly = import.meta.env?.VITE_OWNER_ONLY === "true";
 
   return (
     <AuthShell
