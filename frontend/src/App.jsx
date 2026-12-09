@@ -92,7 +92,16 @@ function AppRoutes() {
         }
       >
         <Route path="/login" element={<AuthEntry />} />
-        <Route path="/signup" element={<AuthEntry signup />} />
+        <Route
+          path="/signup"
+          element={
+            import.meta.env.VITE_OWNER_ONLY === "true" ? (
+              <Navigate to="/login" replace />
+            ) : (
+              <AuthEntry signup />
+            )
+          }
+        />
         <Route
           path="/forgot-password"
           element={<OwnerPage feature="auth" name="ForgotPasswordPage" />}

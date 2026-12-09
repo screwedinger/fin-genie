@@ -95,6 +95,8 @@ export function LoginPage({
     }
   };
 
+  const ownerOnly = import.meta.env.VITE_OWNER_ONLY === "true";
+
   return (
     <AuthShell
       title="Welcome back"
@@ -106,15 +108,19 @@ export function LoginPage({
         </p>
       )}
 
-      <GoogleSignInButton
-        returnTo={getReturnPath}
-        disabled={loading || status === "initializing"}
-        onBusyChange={setGoogleLoading}
-        onError={setError}
-      />
-      <div className="fg-auth-divider">
-        <span>or use your email</span>
-      </div>
+      {!ownerOnly && (
+        <>
+          <GoogleSignInButton
+            returnTo={getReturnPath}
+            disabled={loading || status === "initializing"}
+            onBusyChange={setGoogleLoading}
+            onError={setError}
+          />
+          <div className="fg-auth-divider">
+            <span>or use your email</span>
+          </div>
+        </>
+      )}
 
       <form className="fg-auth-fields" onSubmit={handleSubmit}>
         <div className="fg-auth-field">
@@ -156,16 +162,18 @@ export function LoginPage({
       >
         Forgot password?
       </a>
-      <p className="fg-auth-switch">
-        New to FinGenie?{" "}
-        <button
-          type="button"
-          className="fg-auth-link"
-          onClick={handleNavigateSign}
-        >
-          Create an account
-        </button>
-      </p>
+      {!ownerOnly && (
+        <p className="fg-auth-switch">
+          New to FinGenie?{" "}
+          <button
+            type="button"
+            className="fg-auth-link"
+            onClick={handleNavigateSign}
+          >
+            Create an account
+          </button>
+        </p>
+      )}
       {onEnableDemoMode && (
         <button
           type="button"

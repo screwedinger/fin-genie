@@ -36,10 +36,27 @@ def is_https_origin(value: str) -> bool:
 
 
 def validate_configuration(config: "Settings") -> None:
-    if config.supabase_url is None or config.supabase_publishable_key is None:
-        raise ValueError("Configure both Supabase project settings.")
-    if not is_https_origin(str(config.supabase_url).rstrip("/")):
-        raise ValueError("Use an HTTPS Supabase project origin.")
+    if any(
+        not value
+        for value in (
+            config.database_url,
+            config.allowed_user_id,
+            config.neon_auth_base_url,
+            config.neon_auth_jwks_url,
+            config.aws_endpoint_url_s3,
+            config.aws_region,
+            config.aws_access_key_id,
+            config.aws_secret_access_key,
+        )
+    ):
+        raise ValueError("Configure the production Neon services and owner UUID.")
+    auth = config.neon_auth_base_url
+    jwks = config.neon_auth_jwks_url
+    storage = config.aws_endpoint_url_s3
+    if any(url.scheme != "https" for url in (auth, jwks, storage)):
+        raise ValueError("Use HTTPS for all managed service endpoints.")
+    if (auth.host, auth.port) != (jwks.host, jwks.port):
+        raise ValueError("Use the JWKS endpoint for the configured Auth service.")
     if not config.cors_origins or not all(
         is_https_origin(origin) for origin in config.cors_origins
     ):
@@ -81,7 +98,7 @@ def main() -> int:
         # Settings errors can contain private configuration; report no raw values.
         print(
             "Deployment configuration is invalid. Check PORT, WEB_CONCURRENCY=1, "
-            "managed HTTPS Supabase settings, exact HTTPS CORS origins and the "
+            "managed Neon settings, owner UUID, exact HTTPS CORS origins and the "
             "absence of a local .env. See docs/backend-deployment.md.",
             file=sys.stderr,
         )

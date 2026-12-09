@@ -19,8 +19,18 @@ def launcher(monkeypatch, tmp_path):
             "WEB_CONCURRENCY",
         }:
             monkeypatch.delenv(name)
-    monkeypatch.setenv("FINGENIE_SUPABASE_URL", "https://project.supabase.co")
-    monkeypatch.setenv("FINGENIE_SUPABASE_PUBLISHABLE_KEY", "sb_publishable_synthetic")
+    deployment = {
+        "DATABASE_URL": "postgresql://app@db.example/neondb?sslmode=require",
+        "NEON_AUTH_BASE_URL": "https://auth.example/neondb/auth",
+        "NEON_AUTH_JWKS_URL": "https://auth.example/neondb/auth/.well-known/jwks.json",
+        "AWS_ENDPOINT_URL_S3": "https://storage.example",
+        "AWS_REGION": "ap-southeast-1",
+        "AWS_ACCESS_KEY_ID": "synthetic",
+        "AWS_SECRET_ACCESS_KEY": "synthetic",
+        "FINGENIE_ALLOWED_USER_ID": "56b641b8-6aa4-4402-a885-7b1de36aba57",
+    }
+    for name, value in deployment.items():
+        monkeypatch.setenv(name, value)
     monkeypatch.setenv(
         "FINGENIE_CORS_ORIGINS", json.dumps(["https://frontend.example"])
     )
@@ -78,9 +88,11 @@ def test_deployment_ignores_uvicorn_overrides_and_rejects_multiple_workers(launc
 @pytest.mark.parametrize(
     "changes",
     [
-        {"supabase_url": None},
-        {"supabase_publishable_key": None},
-        {"supabase_url": "http://127.0.0.1:54321"},
+        {"allowed_user_id": None},
+        {"DATABASE_URL": None},
+        {"NEON_AUTH_BASE_URL": "http://127.0.0.1:54321"},
+        {"NEON_AUTH_JWKS_URL": "https://wrong-branch.example/jwks"},
+        {"AWS_SECRET_ACCESS_KEY": None},
         {"cors_origins": []},
         {"cors_origins": ["https://frontend.example", "*"]},
     ],
@@ -115,7 +127,7 @@ def test_failed_preflight_does_not_start_or_expose_configuration(
     elif failure == "cors_json":
         monkeypatch.setenv("FINGENIE_CORS_ORIGINS", secret)
     else:
-        monkeypatch.setenv("FINGENIE_SUPABASE_URL", "")
+        monkeypatch.delenv("NEON_AUTH_BASE_URL")
     monkeypatch.setattr(
         launcher["uvicorn"],
         "run",

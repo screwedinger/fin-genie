@@ -1,11 +1,10 @@
-# Prepared for a single course-demo API. Creating the service is a separate action.
 services:
   - type: web
     name: fingenie-api
     runtime: python
     plan: free
     region: singapore
-    branch: main
+    branch: migration/neon-phase-1
     rootDir: backend
     buildCommand: python -m pip install -r requirements-production.txt
     startCommand: python scripts/start_server.py
@@ -18,9 +17,39 @@ services:
         value: "1"
       - key: WEB_CONCURRENCY
         value: "1"
-      - key: FINGENIE_SUPABASE_URL
+      - key: DATABASE_URL
         sync: false
-      - key: FINGENIE_SUPABASE_PUBLISHABLE_KEY
+      - key: NEON_AUTH_BASE_URL
+        sync: false
+      - key: NEON_AUTH_JWKS_URL
+        sync: false
+      - key: AWS_ENDPOINT_URL_S3
+        sync: false
+      - key: AWS_REGION
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: FINGENIE_ALLOWED_USER_ID
         sync: false
       - key: FINGENIE_CORS_ORIGINS
+        value: '["https://fingenie-web.onrender.com"]'
+  - type: web
+    name: fingenie-web
+    runtime: static
+    branch: migration/neon-phase-1
+    buildCommand: npm --prefix frontend ci && npm --prefix frontend run build
+    staticPublishPath: frontend/dist
+    autoDeployTrigger: "off"
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_API_BASE_URL
+        value: https://fingenie-api.onrender.com/api
+      - key: VITE_OWNER_ONLY
+        value: "true"
+      - key: VITE_NEON_AUTH_URL
         sync: false
