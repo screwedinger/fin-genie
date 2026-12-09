@@ -13,10 +13,13 @@ SOURCE_BUCKET = "financial-documents"
 
 class SourceKind(StrEnum):
     CSV = "csv"
+    XLS = "xls"
     XLSX = "xlsx"
 
     @property
     def content_type(self) -> str:
+        if self == SourceKind.XLS:
+            return "application/vnd.ms-excel"
         if self == SourceKind.CSV:
             return "text/csv"
         return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"

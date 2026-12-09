@@ -280,7 +280,7 @@ export function AuthProvider({ children }) {
       setStatus("unavailable");
       setError({
         reason: "configuration",
-        message: `${supabaseConfigError ?? "Supabase is not configured."} Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY, then restart the frontend.`,
+        message: `${supabaseConfigError ?? "Neon Auth is not configured."} Set VITE_NEON_AUTH_URL, then restart the frontend.`,
       });
       return;
     }

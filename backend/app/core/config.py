@@ -1,6 +1,7 @@
 """Settings shared by local development, Supabase authentication, and AI services."""
 
 from pathlib import Path
+from uuid import UUID
 
 from pydantic import AnyHttpUrl, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -13,6 +14,23 @@ class Settings(BaseSettings):
     database_url_unpooled: SecretStr | None = Field(
         default=None, validation_alias="DATABASE_URL_UNPOOLED"
     )
+    neon_auth_base_url: AnyHttpUrl | None = Field(
+        None, validation_alias="NEON_AUTH_BASE_URL"
+    )
+    neon_auth_jwks_url: AnyHttpUrl | None = Field(
+        None, validation_alias="NEON_AUTH_JWKS_URL"
+    )
+    aws_endpoint_url_s3: AnyHttpUrl | None = Field(
+        None, validation_alias="AWS_ENDPOINT_URL_S3"
+    )
+    aws_region: str | None = Field(None, validation_alias="AWS_REGION")
+    aws_access_key_id: SecretStr | None = Field(
+        None, validation_alias="AWS_ACCESS_KEY_ID"
+    )
+    aws_secret_access_key: SecretStr | None = Field(
+        None, validation_alias="AWS_SECRET_ACCESS_KEY"
+    )
+    allowed_user_id: UUID | None = None
     app_name: str = "FinGenie API"
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
     supabase_url: AnyHttpUrl | None = None

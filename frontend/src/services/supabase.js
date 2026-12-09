@@ -1,78 +1,17 @@
-import { createClient } from "@supabase/supabase-js";
+import { createAuthClient } from "@neon/auth";
+import { SupabaseAuthAdapter } from "@neon/auth/vanilla/adapters";
 
-const getEnv = (key) => {
-  if (
-    typeof globalThis !== "undefined" &&
-    globalThis.process &&
-    globalThis.process.env &&
-    globalThis.process.env[key]
-  ) {
-    return String(globalThis.process.env[key]).trim();
-  }
-  if (
-    typeof import.meta !== "undefined" &&
-    import.meta.env &&
-    import.meta.env[key]
-  ) {
-    return String(import.meta.env[key]).trim();
-  }
-  return "";
-};
-
-const rawUrl = getEnv("VITE_SUPABASE_URL");
-const rawKey =
-  getEnv("VITE_SUPABASE_PUBLISHABLE_KEY") || getEnv("VITE_SUPABASE_ANON_KEY");
-
-/**
- * Validates public Supabase configuration.
- * Rejects empty values, placeholders, non-http/https schemes, and malformed URLs
- * before passing to createClient to prevent uncaught module-load exceptions.
- */
-function validateConfig(url, key) {
-  if (!url || !key) {
-    return { valid: false, error: "Missing Supabase configuration values." };
-  }
-  if (url.includes("YOUR_PROJECT_REF") || url.includes("your-project-ref")) {
-    return {
-      valid: false,
-      error: "Supabase URL contains an unconfigured placeholder reference.",
-    };
-  }
-  try {
-    const parsed = new URL(url);
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-      return {
-        valid: false,
-        error: "Supabase URL must use an http or https protocol.",
-      };
-    }
-  } catch {
-    return {
-      valid: false,
-      error: "Supabase URL is malformed or invalid.",
-    };
-  }
-  return { valid: true, error: null };
-}
-
-const validation = validateConfig(rawUrl, rawKey);
-
+const url = import.meta.env?.VITE_NEON_AUTH_URL;
 let clientInstance = null;
-let clientError = validation.error;
-
-if (validation.valid) {
+let clientError = "Neon authentication is unconfigured.";
+if (url) {
   try {
-    clientInstance = createClient(rawUrl, rawKey, {
-      auth: {
-        persistSession: true,
-        autoRefreshToken: true,
-        detectSessionInUrl: true,
-        flowType: "pkce",
-      },
-    });
+    clientInstance = {
+      auth: createAuthClient(url, { adapter: SupabaseAuthAdapter() }),
+    };
+    clientError = null;
   } catch {
-    clientInstance = null;
-    clientError = "Failed to initialize the Supabase client.";
+    clientError = "Neon authentication could not be initialized.";
   }
 }
 

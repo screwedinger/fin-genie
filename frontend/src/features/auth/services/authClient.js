@@ -31,6 +31,19 @@ export async function signInWithGoogle() {
   if (typeof window === "undefined") {
     throw new Error("Google sign-in requires a browser.");
   }
+  if (import.meta.env?.VITE_NEON_AUTH_URL) {
+    const endpoint=import.meta.env.VITE_NEON_AUTH_URL.replace(/\/$/,"");
+    const response=await fetch(`${endpoint}/sign-in/social`,{
+      method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({provider:"google",callbackURL:window.location.origin+"/auth/callback",disableRedirect:true}),
+    });
+    if (!response.ok) throw new Error("Google sign-in could not be started.");
+    const result=await response.json();
+    const target=new URL(result.url);
+    if(target.protocol!=="https:" || !(target.hostname==="accounts.google.com" || target.origin===new URL(endpoint).origin))
+      throw new Error("Google sign-in returned an unexpected authorization URL.");
+    return {url:target.href};
+  }
   const { data, error } = await client.auth.signInWithOAuth({
     provider: "google",
     options: {
@@ -252,6 +265,25 @@ export async function updateUserPassword({ password }) {
     throw new Error("Password must be at least 8 characters long.");
   }
 
+  const resetToken =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("token");
+  const endpoint = import.meta.env?.VITE_NEON_AUTH_URL;
+  if (endpoint && resetToken) {
+    const response = await fetch(
+      `${endpoint.replace(/\/$/, "")}/reset-password`,
+      {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: resetToken, newPassword: password }),
+      },
+    );
+    if (!response.ok)
+      throw new Error("Unable to reset password. Request a new reset link.");
+    window.history.replaceState(null, "", window.location.pathname);
+    return {};
+  }
   const { data, error } = await client.auth.updateUser({
     password,
   });

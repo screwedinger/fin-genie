@@ -19,6 +19,7 @@ from app.parsers.bank_statement.csv_parser import (
     _extract_key_values,
     _footer_label,
     _has_transaction_data,
+    _icici_boundaries,
     _match_header_row,
     _parse_date,
     _parse_decimal,
@@ -189,6 +190,15 @@ def _cell_to_date(cell: Cell, *, source_row: int) -> date:
     if isinstance(val, date):
         return val
 
+    if isinstance(val, (int, float)) and not isinstance(val, bool):
+        from openpyxl.utils.datetime import from_excel
+
+        try:
+            return from_excel(val, cell.parent.parent.epoch).date()
+        except (AttributeError, ValueError, OverflowError):
+            raise InvalidStatementError(
+                f"Invalid Excel date at row {source_row}"
+            ) from None
     return _parse_date(str(val), source_row=source_row)
 
 
@@ -480,6 +490,18 @@ def parse_bank_statement_xlsx(content: bytes, *, document_id: UUID) -> BankState
                 f"Statement exceeds maximum allowed transaction limit of {MAX_TRANSACTION_ROWS} rows"
             )
 
+    if transactions and any(
+        "balance(inr)" in "".join(str(c.value).lower().split())
+        for c in selected_sheet[header_row_idx]
+    ):
+        if currency is None:
+            currency = "INR"
+            source_locations["currency"] = SourceLocation(source_row=header_row_idx)
+        inferred_open, inferred_close = _icici_boundaries(transactions)
+        if opening_balance is None:
+            opening_balance = inferred_open
+        if closing_balance is None:
+            closing_balance = inferred_close
     return BankStatement(
         bank=bank,
         account_holder=account_holder,

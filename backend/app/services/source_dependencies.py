@@ -19,6 +19,7 @@ from app.db.repositories.source_uploads import SourceReservationRepository
 from app.db.repositories.upload_attempts import UploadAttemptRepository
 from app.db.repositories.upload_recovery import UploadRecoveryRepository
 from app.schemas.responses import CurrentUser
+from app.services.neon_storage import NeonStorage
 from app.services.source_errors import (
     SourceConflict,
     SourceUnauthorized,
@@ -44,14 +45,11 @@ async def get_source_upload_access(
     client: Annotated[httpx.AsyncClient, Depends(get_auth_client)],
 ) -> SourceUploadAccess:
     if config.database_url:
-        raise HTTPException(
-            status_code=503,
-            detail={
-                "code": "upload_unavailable",
-                "message": "Private source storage is awaiting configuration.",
-            },
-        )
-    reservations = SourceReservationRepository(client, user.id, token)
+        reservations = neon.Reservations(runtime_engine(config.database_url), user.id)
+        storage = NeonStorage(config, user.id)
+    else:
+        reservations = SourceReservationRepository(client, user.id, token)
+        storage = SourceStorage(client, user.id, token)
     try:
         generation = await reservations.get_generation()
     except SourceUnauthorized:
@@ -75,7 +73,7 @@ async def get_source_upload_access(
     return SourceUploadAccess(
         user=user,
         reservations=reservations,
-        storage=SourceStorage(client, user.id, token),
+        storage=storage,
         upload_generation=generation,
     )
 
@@ -88,7 +86,9 @@ def get_upload_recovery_service(
 ) -> UploadRecoveryService:
     if config.database_url:
         engine = runtime_engine(config.database_url)
-        return UploadRecoveryService(neon.Recovery(engine, user.id), PendingStorage())
+        return UploadRecoveryService(
+            neon.Recovery(engine, user.id), NeonStorage(config, user.id)
+        )
     return UploadRecoveryService(
         UploadRecoveryRepository(client, user.id, token),
         SourceStorage(client, user.id, token),
@@ -106,17 +106,10 @@ def get_upload_attempt_service(
         return UploadAttemptService(
             neon.Attempts(engine, user.id),
             neon.Recovery(engine, user.id),
-            PendingStorage(),
+            NeonStorage(config, user.id),
         )
     return UploadAttemptService(
         UploadAttemptRepository(client, user.id, token),
         UploadRecoveryRepository(client, user.id, token),
         SourceStorage(client, user.id, token),
     )
-
-
-class PendingStorage:
-    """Keep a recovery pending until private object reconciliation is available."""
-
-    async def remove(self, attempt):
-        raise SourceUnavailable()

@@ -1,9 +1,13 @@
 """Verify bearer tokens with Supabase Auth, without trusting decoded JWT claims."""
 
+import asyncio
 from collections.abc import AsyncIterator
+from functools import lru_cache
 from typing import Annotated
+from urllib.parse import urlsplit
 
 import httpx
+import jwt
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import ValidationError
@@ -43,23 +47,59 @@ def require_bearer(
 async def get_auth_client(
     config: Annotated[Settings, Depends(get_settings)],
 ) -> AsyncIterator[httpx.AsyncClient]:
-    if config.supabase_url is None or config.supabase_publishable_key is None:
+    if (
+        not config.neon_auth_base_url
+        or not config.neon_auth_jwks_url
+        or not config.database_url
+    ):
         raise auth_unavailable()
-    # No global session, cookies, user token, secret key or service-role client.
-    async with httpx.AsyncClient(
-        base_url=str(config.supabase_url).rstrip("/"),
-        headers={"apikey": config.supabase_publishable_key.get_secret_value()},
-        timeout=10.0,
-        follow_redirects=False,
-    ) as client:
+    async with httpx.AsyncClient() as client:
+        client.neon_settings = config
         yield client
+
+
+@lru_cache(maxsize=4)
+def key_set(url):
+    return jwt.PyJWKClient(url, timeout=6)
+
+
+def verify_neon(token, config):
+    base = urlsplit(str(config.neon_auth_base_url))
+    origin = f"{base.scheme}://{base.netloc}"
+    try:
+        key = key_set(str(config.neon_auth_jwks_url)).get_signing_key_from_jwt(token)
+        claims = jwt.decode(
+            token,
+            key.key,
+            algorithms=["EdDSA"],
+            issuer=origin,
+            audience=origin,
+            leeway=5,
+            options={"require": ["sub", "iat", "exp", "iss", "aud"]},
+        )
+        user = CurrentUser(id=claims["sub"])
+    except jwt.PyJWKClientConnectionError:
+        raise auth_unavailable() from None
+    except (jwt.PyJWTError, ValueError):
+        raise unauthorized() from None
+    if config.allowed_user_id and config.allowed_user_id != user.id:
+        raise HTTPException(
+            403,
+            detail={
+                "code": "account_restricted",
+                "message": "This account has no access.",
+            },
+        )
+    return user
 
 
 async def require_user(
     token: Annotated[str, Depends(require_bearer)],
     client: Annotated[httpx.AsyncClient, Depends(get_auth_client)],
 ) -> CurrentUser:
-    """Auth validates the signature/expiry; return only its verified user UUID."""
+    if config := getattr(client, "neon_settings", None):
+        return await asyncio.to_thread(verify_neon, token, config)
+    # Historical synthetic HTTP verifier, used only by tests overriding get_auth_client.
     try:
         response = await client.get(
             "/auth/v1/user", headers={"Authorization": f"Bearer {token}"}

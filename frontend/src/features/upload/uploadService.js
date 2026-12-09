@@ -26,7 +26,11 @@ export async function uploadBankStatement({ userType, file }) {
 
   const fileName = file.name.toLowerCase();
 
-  if (!fileName.endsWith(".csv") && !fileName.endsWith(".xlsx")) {
+  if (
+    !fileName.endsWith(".csv") &&
+    !fileName.endsWith(".xlsx") &&
+    !fileName.endsWith(".xls")
+  ) {
     throw new Error("Only CSV and XLSX files are supported.");
   }
 
@@ -70,9 +74,12 @@ export function validateUpload({ userType, documentType, file }) {
   )
     throw new Error("Personal workspaces support bank statements only.");
   if (!file) throw new Error("Select a CSV or XLSX file.");
-  if (!/\.(csv|xlsx)$/i.test(file.name))
+  if (
+    !/\.(csv|xlsx)$/i.test(file.name) &&
+    !(documentType === "bank_statement" && /\.xls$/i.test(file.name))
+  )
     throw new Error(
-      "Only CSV and XLSX files are supported. PDF, XLS and XLSM are not supported.",
+      "Only CSV and XLSX files are supported. Bank statements also support XLS.",
     );
   if (!file.size) throw new Error("The selected file is empty.");
   if (file.size > MAX_FILE_SIZE)

@@ -84,3 +84,10 @@ async def get_workspace_analysis(id: UUID, repository: Repository) -> Response:
     context = await read_owned_document(id, repository)
     payload = build_workspace_analysis(context)
     return Response(content=payload.to_wire_json(), media_type="application/json")
+
+
+@router.delete("/{id}", status_code=204)
+async def delete_workspace(id: UUID, repository: Repository) -> Response:
+    with workspace_errors():
+        await repository.delete_workspace(id)
+    return Response(status_code=204)

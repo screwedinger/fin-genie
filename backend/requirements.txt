@@ -20,3 +20,6 @@ python-multipart==0.0.33
 SQLAlchemy[asyncio]>=2.0,<3
 psycopg[binary]>=3.2,<4
 alembic>=1.13,<2
+boto3>=1.36,<2
+PyJWT[crypto]>=2.10,<3
+xlrd>=2.0.2,<3

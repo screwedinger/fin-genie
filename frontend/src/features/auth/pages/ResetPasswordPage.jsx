@@ -15,6 +15,14 @@ export function ResetPasswordPage() {
   const [success, setSuccess] = useState(false);
 
   useEffect(() => {
+    if (
+      import.meta.env?.VITE_NEON_AUTH_URL &&
+      new URLSearchParams(window.location.search).has("token")
+    ) {
+      setHasValidSession(true);
+      setCheckingSession(false);
+      return;
+    }
     // Verify whether an active recovery session exists
     getAuthSession()
       .then((session) => {

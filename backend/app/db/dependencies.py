@@ -13,6 +13,7 @@ from app.db.repositories.parsed_documents import ParsedDocumentRepository
 from app.db.repositories.settings import SettingsRepository
 from app.db.repositories.workspaces import WorkspaceRepository
 from app.schemas.responses import CurrentUser
+from app.services.neon_storage import NeonStorage
 
 
 def get_workspace_repository(
@@ -24,7 +25,9 @@ def get_workspace_repository(
     # FastAPI caches these dependencies within this request. The client already
     # carries the project's publishable key; each query sends this caller's JWT.
     if config.database_url:
-        return neon.Workspaces(runtime_engine(config.database_url), user.id)
+        repo = neon.Workspaces(runtime_engine(config.database_url), user.id)
+        repo.storage = NeonStorage(config, user.id)
+        return repo
     return WorkspaceRepository(client, user.id, token)
 
 
@@ -46,5 +49,7 @@ def get_settings_repository(
     client: Annotated[httpx.AsyncClient, Depends(get_auth_client)],
 ) -> SettingsRepository:
     if config.database_url:
-        return neon.Settings(runtime_engine(config.database_url), user.id)
+        repo = neon.Settings(runtime_engine(config.database_url), user.id)
+        repo.storage = NeonStorage(config, user.id)
+        return repo
     return SettingsRepository(client, user.id, token)

@@ -51,6 +51,7 @@ HEADER_ALIASES = {
         "dr",
         "withdrawals",
         "withdrawal (dr)",
+        "withdrawal amount(inr)",
         "withdrawals (dr)",
         "dr amount",
         "debit amount",
@@ -64,12 +65,14 @@ HEADER_ALIASES = {
         "deposits (cr)",
         "cr amount",
         "credit amount",
+        "deposit amount(inr)",
     ],
     "balance": [
         "balance",
         "closing balance",
         "running balance",
         "net balance",
+        "balance(inr)",
         "available balance",
         "account balance",
     ],
@@ -118,6 +121,10 @@ def _parse_decimal(
         )
 
     # Remove commas used as thousands separators (e.g. 10,000.00 -> 10000.00)
+    if "," in cleaned and not re.fullmatch(
+        r"[-+(]?(?:\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3})(?:\.\d+)?\)?", cleaned
+    ):
+        raise InvalidStatementError(f"Invalid thousands grouping at row {source_row}")
     cleaned = cleaned.replace(",", "")
 
     # Handle parenthesized negative representation: (100.00) -> -100.00
@@ -161,9 +168,24 @@ def _parse_date(raw: str, *, source_row: int) -> date:
     )
 
 
+def _icici_boundaries(rows):
+    """Infer boundaries only for a chronologically consistent running ledger."""
+    for ordered in (rows, list(reversed(rows))):
+        if all(
+            a.date <= b.date and a.balance + b.credit - b.debit == b.balance
+            for a, b in zip(ordered, ordered[1:])
+        ):
+            return ordered[0].balance - ordered[0].credit + ordered[0].debit, ordered[
+                -1
+            ].balance
+    return None, None
+
+
 def _match_header_row(row: list[str]) -> dict[str, int] | None:
     """Map one clear column per field, with transaction date before value date."""
-    normalized_row = [_clean_str(c).lower() for c in row]
+    normalized_row = [
+        " ".join(_clean_str(c).lower().split()).replace(" (inr)", "(inr)") for c in row
+    ]
     matches: dict[str, list[int]] = {}
     for field_name, aliases in HEADER_ALIASES.items():
         matches[field_name] = [
@@ -191,7 +213,12 @@ def _footer_label(row: list[str], header_map: dict[str, int]) -> str | None:
     date_column = header_map["date"]
     if date_column != 0 and date_column < len(row) and row[date_column].strip():
         return None
-    label = row[0].partition(":")[0].strip().lower()
+    label = (
+        next((cell for cell in row if cell.strip()), "")
+        .partition(":")[0]
+        .strip()
+        .lower()
+    )
     if label in {
         "closing balance",
         "total",
@@ -327,6 +354,14 @@ def parse_bank_statement_csv(content: bytes, *, document_id: UUID) -> BankStatem
         if header_map is None:
             matched_headers = _match_header_row(clean_record)
             if matched_headers:
+                icici = any(
+                    "balance(inr)" in "".join(c.lower().split()) for c in clean_record
+                )
+                if icici and currency is None:
+                    currency = "INR"
+                    source_locations["currency"] = SourceLocation(
+                        source_row=logical_row
+                    )
                 header_map = matched_headers
                 continue
 
@@ -537,6 +572,12 @@ def parse_bank_statement_csv(content: bytes, *, document_id: UUID) -> BankStatem
             "Unsupported CSV layout: could not locate required transaction table headers (Date, Description, Debit, Credit, Balance)"
         )
 
+    if icici and transactions:
+        inferred_open, inferred_close = _icici_boundaries(transactions)
+        if opening_balance is None:
+            opening_balance = inferred_open
+        if closing_balance is None:
+            closing_balance = inferred_close
     return BankStatement(
         bank=bank,
         account_holder=account_holder,

@@ -140,7 +140,11 @@ export function UploadDocumentScreen({
               <span>{file ? "Replace file" : "Choose file"}</span>
               <input
                 type="file"
-                accept=".csv,.xlsx"
+                accept={
+                  values.documentType === "bank_statement"
+                    ? ".csv,.xls,.xlsx"
+                    : ".csv,.xlsx"
+                }
                 className="fg-hidden-file-input"
                 aria-describedby={
                   fileError || selectionError
@@ -156,7 +160,9 @@ export function UploadDocumentScreen({
               />
             </label>
             <p id="fg-upload-file-rules">Or drop one file here.</p>
-            <p>UTF-8 CSV or unencrypted XLSX, up to 5 MiB.</p>
+            <p>
+              CSV or XLSX, plus legacy XLS for bank statements. Up to 5 MiB.
+            </p>
             <div
               className="fg-upload-file-summary"
               aria-live="polite"

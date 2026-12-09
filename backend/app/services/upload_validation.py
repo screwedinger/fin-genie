@@ -141,7 +141,7 @@ def validate_file_metadata(
             422, "invalid_filename", "The filename is too long."
         )
     suffix = PurePosixPath(filename).suffix.lower()
-    kinds = {".csv": SourceKind.CSV, ".xlsx": SourceKind.XLSX}
+    kinds = {".xls": SourceKind.XLS, ".csv": SourceKind.CSV, ".xlsx": SourceKind.XLSX}
     if suffix not in kinds:
         raise UploadValidationError(
             415, "unsupported_file_type", "Only CSV and XLSX files are supported."
@@ -154,6 +154,7 @@ def validate_file_metadata(
             "text/plain",
             "application/vnd.ms-excel",
         },
+        SourceKind.XLS: {SourceKind.XLS.content_type},
         SourceKind.XLSX: {SourceKind.XLSX.content_type},
     }
     # Browsers can omit MIME or use a generic binary type. Content is still checked.
@@ -336,6 +337,11 @@ async def validate_upload(
     content = await read_bounded(file, policy)
     if kind == SourceKind.CSV:
         inspect_csv(content, policy)
+    elif kind == SourceKind.XLS:
+        from app.parsers.bank_statement.xls_parser import OLE_MAGIC
+
+        if document != DocumentType.BANK_STATEMENT or not content.startswith(OLE_MAGIC):
+            raise invalid_content()
     else:
         inspect_xlsx(content, policy)
     return ValidatedUpload(user, document, filename, kind, content)

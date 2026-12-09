@@ -1,10 +1,15 @@
 import { usePreferences } from "../../hooks/usePreferences.js";
-import { Link } from "react-router-dom";
+import { useState } from "react";
+import { apiRequestRaw } from "../../services/api.js";
+import { Link, useNavigate } from "react-router-dom";
 import { useWorkspace, useFinancialData } from "../../state/index.js";
 import { Notice } from "../../components/ui/Notice.jsx";
 import { formatDate } from "../../utils/formatters.js";
 
 export default function DocumentDetail() {
+  const navigate = useNavigate();
+  const [deleteError, setDeleteError] = useState("");
+  const [busy, setBusy] = useState(false);
   const privacy = usePreferences()?.interface?.privacy;
   const { workspaceId, workspace, documents, status, error, refreshWorkspace } =
     useWorkspace();
@@ -91,6 +96,34 @@ export default function DocumentDetail() {
           Refresh details
         </button>
       </div>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={async () => {
+          if (
+            !window.confirm(
+              "Delete this workspace, its source document and financial records?",
+            )
+          )
+            return;
+          setBusy(true);
+          try {
+            await apiRequestRaw(`/workspaces/${workspaceId}`, {
+              method: "DELETE",
+            });
+            navigate("/documents", { replace: true });
+          } catch {
+            setDeleteError(
+              "Deletion could not be confirmed. Retry this workspace.",
+            );
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        Delete workspace
+      </button>
+      {deleteError && <p role="alert">{deleteError}</p>}
     </section>
   );
 }

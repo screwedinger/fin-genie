@@ -142,7 +142,7 @@ def test_invalid_fields_are_rejected_before_reading(changes, code):
         ("..", "text/csv", 422),
         ("x" * 256 + ".csv", "text/csv", 422),
         ("statement.pdf", "application/pdf", 415),
-        ("statement.xls", "application/vnd.ms-excel", 415),
+        ("statement.xlsb", "application/vnd.ms-excel", 415),
         ("statement.xlsm", "application/octet-stream", 415),
         ("statement.csv", "application/pdf", 415),
         ("statement.xlsx", "text/csv", 415),

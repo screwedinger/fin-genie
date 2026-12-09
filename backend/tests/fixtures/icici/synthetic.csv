@@ -1,0 +1,17 @@
+,ICICI Bank
+,DETAILED STATEMENT
+,Account Number,synthetic
+,Metadata
+,Metadata
+,Metadata
+,Metadata
+,Metadata
+,Metadata
+,Metadata
+,Metadata
+,Metadata
+,S No.,Value Date,Transaction Date,Cheque Number,Transaction Remarks,"Withdrawal
+Amount(INR)",Deposit Amount(INR),Balance(INR)
+,1,31/05/2026,01/06/2026,,UPI/Synthetic,25.25,,"1,00,000.50"
+,2,01/06/2026,02/06/2026,,Synthetic credit,,50.75,"1,00,051.25"
+,Total,,,,,25.25,50.75,"1,00,051.25"

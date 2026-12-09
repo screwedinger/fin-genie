@@ -24,6 +24,7 @@ export function TransactionHistoryPage({
   } = useAmountDisplay();
   const [pageSearchTerm, setPageSearchTerm] = useState("");
   const [selectedType, setSelectedType] = useState("all");
+  const [pageOrder, setPageOrder] = useState("source");
   const filename =
     documentMetadata?.original_filename || documentMetadata?.filename;
   const currency = documentMetadata?.currency ?? null;
@@ -31,13 +32,18 @@ export function TransactionHistoryPage({
 
   const filteredPageTransactions = useMemo(() => {
     const query = privacy ? "" : pageSearchTerm.toLowerCase();
-    return transactions.filter(
+    const matches = transactions.filter(
       (transaction) =>
         (selectedType === "all" || transaction.type === selectedType) &&
         (!query ||
           (transaction.description || "").toLowerCase().includes(query)),
     );
-  }, [transactions, pageSearchTerm, selectedType, privacy]);
+    if (pageOrder !== "source") matches.sort((a,b) => {
+      const order=String(a.date).localeCompare(String(b.date));
+      return (pageOrder === "newest" ? -order : order) || a.source_row-b.source_row;
+    });
+    return matches;
+  }, [transactions, pageSearchTerm, selectedType, privacy, pageOrder]);
 
   const currentPage = Math.floor(offset / limit) + 1;
   const totalPages = Math.max(1, Math.ceil(total / limit));
@@ -142,6 +148,11 @@ export function TransactionHistoryPage({
                   : "Filters only the currently loaded page of records"}
               </small>
             </div>
+            <select aria-label="Sort transactions on this page" value={pageOrder} onChange={e=>setPageOrder(e.target.value)}>
+              <option value="source">Source order</option>
+              <option value="newest">Newest first</option>
+              <option value="oldest">Oldest first</option>
+            </select>
             <select
               aria-label="Filter by movement type"
               value={selectedType}

@@ -55,7 +55,7 @@ it("validates and forwards the supported legacy upload shapes", async () => {
     uploadBankStatement({ userType: "personal", file: null }),
   ).rejects.toThrow("Please select a bank statement first.");
   for (const file of [
-    { name: "statement.xls", size: 1 },
+    { name: "statement.xlsb", size: 1 },
     { name: "empty.csv", size: 0 },
     { name: "large.csv", size: MAX_FILE_SIZE + 1 },
   ])
@@ -91,7 +91,7 @@ it("checks exact byte limit and eligible combinations", () => {
     { name: "x.csv", size: MAX_FILE_SIZE + 1 },
     { name: "x.xlsm", size: 1 },
     { name: "x.pdf", size: 1 },
-    { name: "x.xls", size: 1 },
+    { name: "x.xlsb", size: 1 },
   ])
     expect(() => validateUpload(values(file))).toThrow();
   expect(() => validateUpload({ ...values(), userType: "other" })).toThrow(

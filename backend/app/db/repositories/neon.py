@@ -84,6 +84,8 @@ class OwnedRepository:
                             "data_deletion_in_progress"
                         ) from None
                     raise settings.DeletionConflict() from None
+            elif operation == "delete_workspace":
+                raise DatabaseUnavailable() from None
             elif operation:
                 if code in ("23505", "PT409"):
                     raise SourceConflict() from None
@@ -184,12 +186,68 @@ class Settings(OwnedRepository, settings.SettingsRepository):
         return UserPreferences(**row) if row else UserPreferences()
 
     async def remove_sources(self, paths):
-        # Phase 2 will acknowledge physical removal before clearing source_objects.
-        # Leave the durable job pending while no private object adapter is available.
-        raise DatabaseUnavailable()
+        if not getattr(self, "storage", None):
+            raise DatabaseUnavailable()
+        try:
+            for path in paths:
+                await self.storage.remove_path(path)
+        except SourceUnavailable:
+            raise DatabaseUnavailable() from None
 
 
 class Workspaces(OwnedRepository, workspaces.WorkspaceRepository):
+    async def delete_workspace(self, workspace_id):
+        params = {"id": workspace_id}
+        async with self.transaction("delete_workspace") as conn:
+            await conn.execute(text("select fingenie.lock_financial_data()"))
+            row = (
+                await conn.execute(
+                    text("""
+                select d.id,d.file_path from fingenie.documents d join fingenie.workspaces w
+                on d.workspace_id=w.id where w.id=:id and w.user_id=fingenie.owner_id()"""),
+                    params,
+                )
+            ).one_or_none()
+            if row is None:
+                if await conn.scalar(
+                    text(
+                        "select exists(select 1 from fingenie.upload_cancellations where user_id=fingenie.owner_id() and workspace_id=:id)"
+                    ),
+                    params,
+                ):
+                    return
+                raise WorkspaceNotFound()
+            await conn.execute(
+                text("""insert into fingenie.upload_cancellations(user_id,workspace_id,document_id)
+                values(fingenie.owner_id(),:id,:doc) on conflict do nothing"""),
+                {**params, "doc": row.id},
+            )
+        try:
+            await self.storage.remove_path(row.file_path)
+        except SourceUnavailable:
+            raise DatabaseUnavailable() from None
+        async with self.transaction("delete_workspace") as conn:
+            await conn.execute(text("select fingenie.lock_financial_data()"))
+            await conn.execute(
+                text("delete from fingenie.transactions where document_id=:doc"),
+                {"doc": row.id},
+            )
+            await conn.execute(
+                text("delete from fingenie.documents where workspace_id=:id"), params
+            )
+            await conn.execute(
+                text(
+                    "delete from fingenie.workspaces where id=:id and user_id=fingenie.owner_id()"
+                ),
+                params,
+            )
+            await conn.execute(
+                text(
+                    "delete from fingenie.upload_attempts where workspace_id=:id and user_id=fingenie.owner_id()"
+                ),
+                params,
+            )
+
     async def list_workspaces(self, *, limit=50, offset=0):
         self._validate_pagination(limit, offset)
         async with self.transaction() as conn:

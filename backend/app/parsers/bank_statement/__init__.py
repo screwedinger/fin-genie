@@ -32,6 +32,10 @@ def parse_bank_statement(
     kind = file_kind.strip().lower()
     if kind == "csv":
         return parse_bank_statement_csv(content, document_id=document_id)
+    elif kind == "xls":
+        from .xls_parser import parse_bank_statement_xls
+
+        return parse_bank_statement_xls(content, document_id=document_id)
     elif kind == "xlsx":
         return parse_bank_statement_xlsx(content, document_id=document_id)
     else:
