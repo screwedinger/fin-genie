@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: fingenie-api
+    name: fingenie-private-api
     runtime: python
     plan: free
     region: singapore
@@ -34,9 +34,9 @@ services:
       - key: FINGENIE_ALLOWED_USER_ID
         sync: false
       - key: FINGENIE_CORS_ORIGINS
-        value: '["https://fingenie-web.onrender.com"]'
+        value: '["https://fingenie-private.onrender.com"]'
   - type: web
-    name: fingenie-web
+    name: fingenie-private
     runtime: static
     branch: migration/neon-phase-1
     buildCommand: npm --prefix frontend ci && npm --prefix frontend run build
@@ -48,7 +48,9 @@ services:
         destination: /index.html
     envVars:
       - key: VITE_API_BASE_URL
-        value: https://fingenie-api.onrender.com/api
+        value: https://fingenie-private-api.onrender.com/api
+      - key: NODE_VERSION
+        value: "24.18.0"
       - key: VITE_OWNER_ONLY
         value: "true"
       - key: VITE_NEON_AUTH_URL
